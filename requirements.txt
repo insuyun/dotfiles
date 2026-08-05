@@ -1,0 +1,2 @@
+angr==9.3.1.post1
+pwntools==4.15.0

@@ -46,3 +46,10 @@ peda-session*.txt
 # Ignore PowerPoint temporary files
 ~$*.pptx
 ~$*.ppt
+
+# pyenv
+.python-version
+*.egg-info
+
+# claude
+.claude

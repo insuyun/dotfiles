@@ -1,0 +1,10 @@
+.git
+.venv
+**/.git
+**/.venv
+**/__pycache__
+**/*.pyc
+.gdb_history
+*.swp
+.agents
+.codex

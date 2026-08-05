@@ -1,2 +1,4 @@
 peda-session*
 .gdb_history
+.venv/
+*.swp

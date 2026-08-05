@@ -1,4 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env bash
+
+set -euo pipefail
 
 DIRNAME="$(dirname "$0")"
 DIR="$(cd "$DIRNAME" && pwd)"
@@ -6,86 +8,120 @@ DIR="$(cd "$DIRNAME" && pwd)"
 function replace_file() {
   if [[ "$#" -ne 2 ]]; then
     echo "Illegal number of parameters"
-    exit -1
+    exit 1
   fi
 
-  local dst=$2
-  local src=$DIR/$1
+  local dst="$2"
+  local src="$DIR/$1"
 
   if [[ -L "$dst" ]]; then
-    rm $dst
+    rm -- "$dst"
   elif [[ -f "$dst" ]]; then
-    mv $dst $dst.old
+    mv -- "$dst" "$dst.old"
   fi
 
   echo "Replace $src -> $dst"
-  ln -s $src $dst
-}
-
-function append_if_not_exist() {
-  if [[ "$#" -ne 2 ]]; then
-    echo "Illegal number of parameters"
-    exit -1
-  fi
-
-  grep -qF -- "$1" "$2" || echo "$1" >> "$2"
+  ln -s "$src" "$dst"
 }
 
 # Initialize submodules
-git submodule init
-git submodule update
+if git -C "$DIR" rev-parse --is-inside-work-tree &>/dev/null; then
+  git -C "$DIR" submodule update --init --recursive -- \
+    3rd/antigen \
+    3rd/pwndbg \
+    3rd/solarized \
+    3rd/tomorrow-theme
+fi
 
 configs=(bash_profile bashrc gitconfig gitignore_global ideavimrc profile tmux.conf vimrc zprofile zshrc)
 
 # Install configs
 for config in "${configs[@]}"
 do
-  replace_file config/$config ~/.$config
+  replace_file "config/$config" "$HOME/.$config"
 done
 
-replace_file 3rd/antigen ~/.antigen
+replace_file 3rd/antigen "$HOME/.antigen"
 
 # Install pwndbg
-pushd 3rd/pwndbg
+pushd "$DIR/3rd/pwndbg" >/dev/null
 ./setup.sh
-popd
+popd >/dev/null
 
-# Install angelheap
-pwndbg=$DIR/3rd/pwndbg
-pushd 3rd/Pwngdb/pwndbg
-cp angelheap.py $pwndbg/pwndbg/angelheap.py
-cp commands/angelheap.py $pwndbg/pwndbg/commands/angelheap.py
-sed -i -e '/config_mod.init_params()/a import pwndbg.commands.angelheap' $pwndbg/pwndbg/__init__.py
-popd
+# Install pyenv
+if [[ "$(uname)" = 'Linux' && ! -e "$HOME/.pyenv" ]]; then
+  git clone https://github.com/pyenv/pyenv.git "$HOME/.pyenv"
+  git clone https://github.com/pyenv/pyenv-virtualenv.git "$HOME/.pyenv/plugins/pyenv-virtualenv"
+fi
+
+if [[ -x "$HOME/.pyenv/bin/pyenv" ]]; then
+  export PATH="$HOME/.pyenv/bin:$PATH"
+fi
+
+python_meets_requirement() {
+  "$1" -c 'import sys; raise SystemExit(sys.version_info < (3, 12))' &>/dev/null
+}
+
+find_python() {
+  local candidate
+  local version
+
+  for candidate in python3.14 python3.13 python3.12 python3; do
+    if command -v "$candidate" &>/dev/null; then
+      candidate="$(command -v "$candidate")"
+      if python_meets_requirement "$candidate"; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    fi
+  done
+
+  if command -v pyenv &>/dev/null; then
+    while IFS= read -r version; do
+      candidate="$(PYENV_VERSION="$version" pyenv which python3 2>/dev/null || true)"
+      if [[ -n "$candidate" ]] && python_meets_requirement "$candidate"; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done < <(pyenv versions --bare)
+  fi
+
+  return 1
+}
+
+# Install Python packages in an isolated environment
+if ! python_bin="$(find_python)"; then
+  echo "Python 3.12 or newer is required to install the current angr release." >&2
+  exit 1
+fi
+
+"$python_bin" -m venv "$DIR/.venv"
+"$DIR/.venv/bin/python" -m pip install --upgrade pip
+"$DIR/.venv/bin/python" -m pip install --upgrade -r "$DIR/requirements.txt"
+echo "Python environment installed at $DIR/.venv"
+echo "Activate it with: source $DIR/.venv/bin/activate"
 
 # Install claude configs
-mkdir -p ~/.claude
-replace_file config/claude/settings.json ~/.claude/settings.json
+mkdir -p "$HOME/.claude"
+replace_file config/claude/settings.json "$HOME/.claude/settings.json"
 if [[ -d "$DIR/config/claude/commands" ]]; then
-  replace_file config/claude/commands ~/.claude/commands
+  replace_file config/claude/commands "$HOME/.claude/commands"
 fi
 
 # Install bin
-mkdir -p ~/bin
+mkdir -p "$HOME/bin"
 
 if [ "$(uname)" = 'Darwin' ]; then
-  replace_file bin/inkscape ~/bin
+  replace_file bin/inkscape "$HOME/bin/inkscape"
 fi
-
-# Install pyenv
-if [ "$(uname)" = 'Linux' ]; then
-  if [[ ! -e ~/.pyenv ]]; then
-    git clone https://github.com/pyenv/pyenv.git ~/.pyenv
-    git clone https://github.com/pyenv/pyenv-virtualenv.git ~/.pyenv/plugins/pyenv-virtualenv
-  fi
-fi
-
 
 # Install rust + ropr
-if ! command -v rustc &> /dev/null
-then
-  curl https://sh.rustup.rs -sSf | sh -s -- -y
+if ! command -v rustup &>/dev/null; then
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 fi
-export PATH=$PATH:$HOME/.cargo/bin
-cargo install ropr
-
+if [[ -f "$HOME/.cargo/env" ]]; then
+  source "$HOME/.cargo/env"
+fi
+export PATH="$HOME/.cargo/bin:$PATH"
+rustup update stable
+cargo install --locked --version 0.2.26 ropr
