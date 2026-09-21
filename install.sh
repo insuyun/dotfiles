@@ -15,6 +15,7 @@ if [[ "$(uname)" = 'Linux' ]]; then
   run_as_root env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y \
     build-essential \
     ca-certificates \
+    cmake \
     curl \
     git \
     zsh \

@@ -16,7 +16,11 @@ function replace_file() {
 
   if [[ -L "$dst" ]]; then
     rm -- "$dst"
-  elif [[ -f "$dst" ]]; then
+  elif [[ -e "$dst" ]]; then
+    if [[ -e "$dst.old" || -L "$dst.old" ]]; then
+      echo "Cannot back up $dst: $dst.old already exists" >&2
+      exit 1
+    fi
     mv -- "$dst" "$dst.old"
   fi
 
@@ -41,6 +45,8 @@ do
   replace_file "config/$config" "$HOME/.$config"
 done
 
+install -d -m 700 "$HOME/.ssh"
+
 replace_file 3rd/antigen "$HOME/.antigen"
 
 # Install pwndbg
@@ -59,14 +65,14 @@ if [[ -x "$HOME/.pyenv/bin/pyenv" ]]; then
 fi
 
 python_meets_requirement() {
-  "$1" -c 'import sys; raise SystemExit(sys.version_info < (3, 12))' &>/dev/null
+  "$1" -c 'import sys; raise SystemExit(not ((3, 12) <= sys.version_info < (3, 14)))' &>/dev/null
 }
 
 find_python() {
   local candidate
   local version
 
-  for candidate in python3.14 python3.13 python3.12 python3; do
+  for candidate in python3.13 python3.12 python3; do
     if command -v "$candidate" &>/dev/null; then
       candidate="$(command -v "$candidate")"
       if python_meets_requirement "$candidate"; then
@@ -90,12 +96,21 @@ find_python() {
 }
 
 # Install Python packages in an isolated environment
-if ! python_bin="$(find_python)"; then
-  echo "Python 3.12 or newer is required to install the current angr release." >&2
-  exit 1
+python_bin="$(find_python || true)"
+if [[ -n "$python_bin" ]]; then
+  "$python_bin" -m venv "$DIR/.venv"
+else
+  uv_bin="$(command -v uv || true)"
+  if [[ -z "$uv_bin" && -x "$DIR/3rd/pwndbg/.venv/bin/uv" ]]; then
+    uv_bin="$DIR/3rd/pwndbg/.venv/bin/uv"
+  fi
+  if [[ -z "$uv_bin" ]]; then
+    echo "Python 3.12 or 3.13 is required to install the current CTF packages." >&2
+    exit 1
+  fi
+  "$uv_bin" venv --python 3.13 --seed "$DIR/.venv"
 fi
 
-"$python_bin" -m venv "$DIR/.venv"
 "$DIR/.venv/bin/python" -m pip install --upgrade pip
 "$DIR/.venv/bin/python" -m pip install --upgrade -r "$DIR/requirements.txt"
 echo "Python environment installed at $DIR/.venv"
@@ -106,6 +121,16 @@ mkdir -p "$HOME/.claude"
 replace_file config/claude/settings.json "$HOME/.claude/settings.json"
 if [[ -d "$DIR/config/claude/commands" ]]; then
   replace_file config/claude/commands "$HOME/.claude/commands"
+fi
+
+# Install Codex skills without replacing Codex-managed skills.
+if [[ -d "$DIR/codex/skills" ]]; then
+  mkdir -p "$HOME/.codex/skills"
+  for skill in "$DIR"/codex/skills/*/; do
+    [[ -d "$skill" ]] || continue
+    skill_name="$(basename "$skill")"
+    replace_file "codex/skills/$skill_name" "$HOME/.codex/skills/$skill_name"
+  done
 fi
 
 # Install bin

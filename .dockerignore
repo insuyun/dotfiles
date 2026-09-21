@@ -6,5 +6,9 @@
 **/*.pyc
 .gdb_history
 *.swp
+3rd/antigen/.resources
+3rd/antigen/.zcompdump*
+3rd/antigen/debug.log
+3rd/antigen/init.zsh*
 .agents
 .codex
