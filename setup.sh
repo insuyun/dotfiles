@@ -123,14 +123,10 @@ if [[ -d "$DIR/config/claude/commands" ]]; then
   replace_file config/claude/commands "$HOME/.claude/commands"
 fi
 
-# Install Codex skills without replacing Codex-managed skills.
+# Install Codex skills.
 if [[ -d "$DIR/codex/skills" ]]; then
-  mkdir -p "$HOME/.codex/skills"
-  for skill in "$DIR"/codex/skills/*/; do
-    [[ -d "$skill" ]] || continue
-    skill_name="$(basename "$skill")"
-    replace_file "codex/skills/$skill_name" "$HOME/.codex/skills/$skill_name"
-  done
+  mkdir -p "$HOME/.codex"
+  replace_file codex/skills "$HOME/.codex/skills"
 fi
 
 # Install bin
