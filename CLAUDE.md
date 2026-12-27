@@ -4,7 +4,8 @@
 
 ## 구조
 - `config/` - 홈 디렉토리에 심링크될 설정 파일들 (`.`가 prefix로 붙음)
-- `config/claude/` - Claude Code 설정 (`~/.claude/`로 심링크)
+- `config/claude/` - Claude Code 설정 (`settings.json`, `commands/`를 `~/.claude/`로 심링크)
+- `config/codex/` - Codex 설정 (`skills/`를 `~/.codex/`로 심링크)
 - `3rd/` - 서브모듈 (antigen, pwndbg 등)
 - `bin/` - 실행 파일
 - `setup.sh` - 심링크 설치 스크립트

@@ -116,17 +116,17 @@ fi
 echo "Python environment installed at $DIR/.venv"
 echo "Activate it with: source $DIR/.venv/bin/activate"
 
-# Install claude configs
+# Install Claude Code configs
 mkdir -p "$HOME/.claude"
 replace_file config/claude/settings.json "$HOME/.claude/settings.json"
 if [[ -d "$DIR/config/claude/commands" ]]; then
   replace_file config/claude/commands "$HOME/.claude/commands"
 fi
 
-# Install Codex skills.
-if [[ -d "$DIR/codex/skills" ]]; then
+# Install Codex skills
+if [[ -d "$DIR/config/codex/skills" ]]; then
   mkdir -p "$HOME/.codex"
-  replace_file codex/skills "$HOME/.codex/skills"
+  replace_file config/codex/skills "$HOME/.codex/skills"
 fi
 
 # Install bin

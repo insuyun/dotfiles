@@ -2,4 +2,4 @@ peda-session*
 .gdb_history
 .venv/
 *.swp
-codex/skills/.system/
+config/codex/skills/.system/
